@@ -5,7 +5,8 @@ from vectorvolt.strategy.orb import generate
 
 
 def make_orb_df(breakout_side: str) -> pd.DataFrame:
-    n = 14
+    # Need 21+ candles for volume_spike (VOLUME_SPIKE_WINDOW=20)
+    n = 25
     dates = pd.date_range("2026-04-19 09:15", periods=n, freq="5min")
     closes = np.full(n, 105.0)
     highs = np.full(n, 110.0)

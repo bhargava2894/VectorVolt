@@ -5,18 +5,27 @@ from vectorvolt.strategy.ema_crossover import generate
 
 
 def make_crossover_df(direction: str) -> pd.DataFrame:
-    n = 40
+    """
+    Build 70 candles where EMA9 crosses EMA21 exactly at the last candle.
+    Pattern: 60 flat + 9 directional drift (EMA9 diverges from EMA21) + 1 spike candle.
+    The spike is large enough to pull EMA9 across EMA21 at candle[-1]
+    but at candle[-2] EMA9 is still on the wrong side.
+    """
+    n = 70
     dates = pd.date_range("2026-04-19 09:15", periods=n, freq="5min")
+
     if direction == "LONG":
-        closes = np.concatenate([
-            np.linspace(200.0, 190.0, 30),
-            np.linspace(190.0, 210.0, 10),
-        ])
+        # 60 flat at 200, 9 declining (EMA9 < EMA21), last candle spike up to 250
+        flat = np.full(60, 200.0)
+        drift = np.linspace(200.0, 170.0, 9)
+        spike = np.array([250.0])
     else:
-        closes = np.concatenate([
-            np.linspace(200.0, 210.0, 30),
-            np.linspace(210.0, 190.0, 10),
-        ])
+        # 60 flat at 200, 9 rising (EMA9 > EMA21), last candle spike down to 150
+        flat = np.full(60, 200.0)
+        drift = np.linspace(200.0, 230.0, 9)
+        spike = np.array([150.0])
+
+    closes = np.concatenate([flat, drift, spike])
     highs = closes + 2.0
     lows = closes - 2.0
     volumes = np.full(n, 10_000.0)
