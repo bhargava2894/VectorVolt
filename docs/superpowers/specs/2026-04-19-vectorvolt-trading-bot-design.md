@@ -75,7 +75,7 @@ SESSION_START_FILTER = 15          # minutes to skip at open
 SLIPPAGE_NORMAL_MEAN  = 0.0005
 SLIPPAGE_NORMAL_STD   = 0.001
 BROKERAGE_FLAT        = 20         # INR per order (Zerodha)
-STT_RATE              = 0.001      # 0.1% on sell side
+STT_RATE              = 0.00025    # 0.025% sell-side intraday
 MAX_CONCURRENT_POS    = 2
 MAX_CAPITAL_DEPLOYED  = 0.70       # 70% of capital max in open positions
 ATR_TREND_THRESHOLD   = 0.008      # above → trending, disable mean reversion
@@ -273,11 +273,14 @@ Signal on candle `i` → entry at candle `i+1` open → exits checked from candl
 ### 8.2 Intra-Candle Exit Logic
 
 ```python
-bar_range     = candle.high - candle.low
-p_high_first  = (candle.open - candle.low) / bar_range   # 0.0–1.0
-p_tp_first    = p_high_first if LONG else (1 - p_high_first)
+bar_range = candle.high - candle.low
 
 if sl_hit and tp_hit:
+    if bar_range <= 0:
+        # Completely flat candle — no intra-bar ordering possible, skip probabilistic logic
+        return EXIT_STOP if sl_hit else EXIT_TARGET
+    p_high_first = (candle.open - candle.low) / bar_range   # 0.0–1.0
+    p_tp_first   = p_high_first if LONG else (1 - p_high_first)
     return EXIT_TARGET if random() < p_tp_first else EXIT_STOP
 ```
 
