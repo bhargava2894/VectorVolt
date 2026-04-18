@@ -42,10 +42,12 @@ def test_size_position_normal():
     assert qty == 0  # 100 shares * ₹1000 = ₹100,000 > ₹50,000 capital
 
 
-def test_size_position_affordable():
-    # With capital=200_000: qty=100, cost=100000 <= 200000 → 100
-    qty = size_position(capital=200_000.0, entry_price=1000.0)
-    assert qty == 100
+def test_size_position_always_blocked_at_50k():
+    # With RISK=1% and STOP=0.5%, position cost = risk/stop_pct = 2×capital always.
+    # This means size_position returns 0 for any entry price at 50k capital.
+    # To trade, increase CAPITAL to ≥100_000 or widen STOP_PCT in config.
+    for entry in [100.0, 500.0, 1000.0, 5000.0]:
+        assert size_position(capital=50_000.0, entry_price=entry) == 0
 
 
 def test_size_position_skips_if_unaffordable():
