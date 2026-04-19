@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="refresh" content="30">
+  <title>VectorVolt</title>
+  <style>
+    body { font-family: monospace; background: #0d1117; color: #c9d1d9; margin: 2rem; }
+    h1 { color: #58a6ff; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .label { color: #8b949e; font-size: 0.85rem; }
+    .value { font-size: 1.4rem; font-weight: bold; }
+    .pos { color: #3fb950; }
+    .neg { color: #f85149; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; color: #8b949e; font-size: 0.8rem; padding: 0.4rem 0.6rem; border-bottom: 1px solid #30363d; }
+    td { padding: 0.4rem 0.6rem; font-size: 0.85rem; border-bottom: 1px solid #21262d; }
+  </style>
+</head>
+<body>
+  <h1>VectorVolt &nbsp;<span style="font-size:0.8rem;color:#8b949e">Capital: Rs.{{ "{:,.0f}".format(capital) }} &nbsp;|&nbsp; PAPER</span></h1>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Today P&amp;L</div>
+      <div class="value {% if summary.pnl >= 0 %}pos{% else %}neg{% endif %}">
+        Rs.{{ "{:,.2f}".format(summary.pnl) }}
+      </div>
+    </div>
+    <div class="card">
+      <div class="label">Win / Loss</div>
+      <div class="value">{{ summary.wins }}W / {{ summary.losses }}L</div>
+    </div>
+    <div class="card">
+      <div class="label">Trades Left Today</div>
+      <div class="value">{{ summary.trades_left }} / {{ config.MAX_TRADES_DAY }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label" style="margin-bottom:0.5rem">Last {{ trades|length }} Trades</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th><th>Strategy</th><th>Symbol</th><th>Side</th>
+          <th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Exit</th><th>Regime</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in trades %}
+        <tr>
+          <td>{{ t.timestamp[:16] }}</td>
+          <td>{{ t.strategy }}</td>
+          <td>{{ t.symbol }}</td>
+          <td>{{ t.side }}</td>
+          <td>{{ t.qty }}</td>
+          <td>Rs.{{ t.entry }}</td>
+          <td>Rs.{{ t.exit }}</td>
+          <td class="{% if t.pnl|float >= 0 %}pos{% else %}neg{% endif %}">Rs.{{ t.pnl }}</td>
+          <td>{{ t.exit_reason }}</td>
+          <td>{{ t.regime }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="color:#8b949e;font-size:0.75rem;margin-top:1rem">
+    Auto-refreshes every 30s &nbsp;|&nbsp; <a href="/api/trades" style="color:#58a6ff">JSON API</a>
+  </div>
+</body>
+</html>
