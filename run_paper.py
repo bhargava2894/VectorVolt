@@ -15,7 +15,7 @@ import uvicorn
 import config
 from vectorvolt.engine.paper_trader import PaperTrader
 
-DEFAULT_SYMBOLS = ["RELIANCE", "INFY", "TCS", "HDFCBANK", "ICICIBANK"]
+DEFAULT_SYMBOLS = ["BHARTIARTL", "MARUTI", "ICICIBANK", "RELIANCE", "TATASTEEL"]
 
 
 def main() -> None:

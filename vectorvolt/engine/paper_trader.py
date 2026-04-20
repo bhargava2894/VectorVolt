@@ -14,10 +14,11 @@ from vectorvolt.risk.manager import size_position, DailyGuards, PortfolioAllocat
 from vectorvolt.execution.simulator import simulate_fill, round_trip_cost
 from vectorvolt.logger.trade_log import ClosedTrade, TradeLog
 from vectorvolt.strategy.base import OpenTrade
-from vectorvolt.strategy import mean_reversion, orb, ema_crossover
+from vectorvolt.strategy import orb, pullback
 
 _STATE_PATH = "logs/paper_state.json"
-_STRATEGIES = [mean_reversion, orb, ema_crossover]
+_STRATEGIES = [orb, pullback]
+TOP_SYMBOLS = ["BHARTIARTL", "MARUTI", "ICICIBANK", "RELIANCE", "TATASTEEL"]
 
 
 class PaperTrader:
@@ -82,7 +83,11 @@ class PaperTrader:
 
         if not self.guards.can_trade():
             return
-        if i * 5 < config.SESSION_START_FILTER_MIN or hour >= config.SESSION_END_HOUR:
+        if hour >= config.SESSION_END_HOUR:
+            return
+        session_open = candle.name.replace(hour=9, minute=15, second=0, microsecond=0)
+        minutes_since_open = (candle.name - session_open).seconds // 60
+        if minutes_since_open < config.SESSION_START_FILTER_MIN:
             return
 
         regime = detect_regime(df, i)

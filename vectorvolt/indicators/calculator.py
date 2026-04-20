@@ -42,12 +42,78 @@ def ema(df: pd.DataFrame, period: int) -> pd.Series:
     return df["close"].ewm(span=period, adjust=False).mean()
 
 
+def rsi(df: pd.DataFrame, period: int = 14) -> pd.Series:
+    delta = df["close"].diff()
+    gain = delta.clip(lower=0).ewm(span=period, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(span=period, adjust=False).mean()
+    rs = gain / loss.replace(0, float("inf"))
+    return 100 - (100 / (1 + rs))
+
+
+def trend_ema(df: pd.DataFrame, period: int = 50) -> pd.Series:
+    return df["close"].ewm(span=period, adjust=False).mean()
+
+
 def atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
     high_low = df["high"] - df["low"]
     high_pc = (df["high"] - df["close"].shift(1)).abs()
     low_pc = (df["low"] - df["close"].shift(1)).abs()
     tr = pd.concat([high_low, high_pc, low_pc], axis=1).max(axis=1)
     return tr.ewm(span=period, adjust=False).mean()
+
+
+def supertrend(df: pd.DataFrame, period: int = 10, multiplier: float = 3.0) -> tuple[pd.Series, pd.Series]:
+    """
+    Returns (supertrend_line, direction) where direction is +1 (bullish) or -1 (bearish).
+    Signal to BUY when direction flips from -1 to +1, SELL when flips from +1 to -1.
+    """
+    atr_vals = atr(df, period)
+    hl2 = (df["high"] + df["low"]) / 2.0
+
+    basic_upper = hl2 + multiplier * atr_vals
+    basic_lower = hl2 - multiplier * atr_vals
+
+    final_upper = basic_upper.copy()
+    final_lower = basic_lower.copy()
+    st = pd.Series(index=df.index, dtype=float)
+    direction = pd.Series(index=df.index, dtype=int)
+
+    for i in range(len(df)):
+        if i == 0:
+            final_upper.iloc[i] = basic_upper.iloc[i]
+            final_lower.iloc[i] = basic_lower.iloc[i]
+            direction.iloc[i] = 1
+            st.iloc[i] = final_lower.iloc[i]
+            continue
+
+        fu = basic_upper.iloc[i] if (basic_upper.iloc[i] < final_upper.iloc[i - 1] or
+                                      df["close"].iloc[i - 1] > final_upper.iloc[i - 1]) else final_upper.iloc[i - 1]
+        fl = basic_lower.iloc[i] if (basic_lower.iloc[i] > final_lower.iloc[i - 1] or
+                                      df["close"].iloc[i - 1] < final_lower.iloc[i - 1]) else final_lower.iloc[i - 1]
+        final_upper.iloc[i] = fu
+        final_lower.iloc[i] = fl
+
+        prev_dir = direction.iloc[i - 1]
+        close = df["close"].iloc[i]
+        if prev_dir == -1 and close > fu:
+            direction.iloc[i] = 1
+        elif prev_dir == 1 and close < fl:
+            direction.iloc[i] = -1
+        else:
+            direction.iloc[i] = prev_dir
+
+        st.iloc[i] = fl if direction.iloc[i] == 1 else fu
+
+    return st, direction
+
+
+def resample_15min(df: pd.DataFrame) -> pd.DataFrame:
+    """Resample 5-min OHLCV data to 15-min bars."""
+    resampled = df.resample("15min").agg({
+        "open": "first", "high": "max", "low": "min",
+        "close": "last", "volume": "sum",
+    }).dropna()
+    return resampled
 
 
 def detect_regime(df: pd.DataFrame, idx: int) -> str:

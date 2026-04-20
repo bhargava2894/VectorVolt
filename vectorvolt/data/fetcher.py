@@ -28,12 +28,14 @@ def _fetch_yfinance(symbol: str, from_date: str, to_date: str, interval: str) ->
     import yfinance as yf
 
     ticker = f"{symbol}.NS"
-    df = yf.download(ticker, start=from_date, end=to_date, interval=interval, progress=False)
+    # yfinance only supports intraday data via period= (max 60d); start/end is rejected
+    df = yf.download(ticker, period="60d", interval=interval, progress=False)
     if df.empty:
         raise ValueError(f"No data returned from yfinance for {ticker}")
 
     df.columns = [c[0].lower() if isinstance(c, tuple) else c.lower() for c in df.columns]
     df = df[["open", "high", "low", "close", "volume"]].dropna()
+    df.index = df.index.tz_convert("Asia/Kolkata").tz_localize(None)
     return df
 
 
@@ -45,6 +47,7 @@ def _fetch_kite(
     access_token: str,
 ) -> pd.DataFrame:
     from kiteconnect import KiteConnect
+    from datetime import datetime, timedelta
 
     kite = KiteConnect(api_key=api_key)
     kite.set_access_token(access_token)
@@ -54,13 +57,26 @@ def _fetch_kite(
     if symbol not in token_map:
         raise ValueError(f"Symbol {symbol} not found on NSE via Kite")
 
-    records = kite.historical_data(
-        instrument_token=token_map[symbol],
-        from_date=from_date,
-        to_date=to_date,
-        interval="5minute",
-    )
-    df = pd.DataFrame(records)
+    token = token_map[symbol]
+    start = datetime.strptime(from_date, "%Y-%m-%d")
+    end = datetime.strptime(to_date, "%Y-%m-%d")
+    chunk_days = 90
+    all_records = []
+
+    cursor = start
+    while cursor < end:
+        chunk_end = min(cursor + timedelta(days=chunk_days), end)
+        records = kite.historical_data(
+            instrument_token=token,
+            from_date=cursor.strftime("%Y-%m-%d"),
+            to_date=chunk_end.strftime("%Y-%m-%d"),
+            interval="5minute",
+        )
+        all_records.extend(records)
+        cursor = chunk_end + timedelta(days=1)
+
+    df = pd.DataFrame(all_records)
     df = df.rename(columns={"date": "datetime"}).set_index("datetime")
     df = df[["open", "high", "low", "close", "volume"]].dropna()
+    df.index = pd.DatetimeIndex(df.index).tz_localize(None)
     return df

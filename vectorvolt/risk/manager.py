@@ -21,7 +21,9 @@ def size_position(capital: float, entry_price: float) -> int:
     qty = math.floor(risk_amount / stop_distance)
     if qty < 1:
         return 0
-    if qty * entry_price > capital:
+    max_qty = math.floor(capital / entry_price)
+    qty = min(qty, max_qty)
+    if qty < 1:
         return 0
     return qty
 
@@ -102,10 +104,15 @@ class PortfolioAllocator:
         for sig, _ in ranked:
             if self._open_count + len(approved) >= config.MAX_CONCURRENT_POS:
                 break
-            cost = size_position(self.capital, sig.entry_price) * sig.entry_price
-            if cost == 0:
+            qty = size_position(self.capital, sig.entry_price)
+            if qty == 0:
                 continue
-            if self._deployed + cost > self.capital * config.MAX_CAPITAL_DEPLOYED:
+            cost = qty * sig.entry_price
+            remaining = self.capital * config.MAX_CAPITAL_DEPLOYED - self._deployed
+            if cost > remaining and remaining >= sig.entry_price:
+                qty = int(remaining // sig.entry_price)
+                cost = qty * sig.entry_price
+            if qty == 0:
                 continue
             approved.append(sig)
 

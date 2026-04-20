@@ -43,6 +43,7 @@ async def dashboard(request: Request):
     return templates.TemplateResponse("index.html", {
         "request": request,
         "capital": config.CAPITAL,
+        "config": config,
         "summary": summary,
         "trades": list(reversed(all_trades)),
     })

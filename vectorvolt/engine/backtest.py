@@ -6,14 +6,16 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 import config
-from vectorvolt.indicators.calculator import detect_regime, atr
-from vectorvolt.strategy import mean_reversion, orb, ema_crossover
+from vectorvolt.indicators.calculator import detect_regime, atr, resample_15min
+from vectorvolt.strategy import mean_reversion, orb, ema_crossover, pullback, momentum_breakout, ml_signal
+from vectorvolt.strategy import supertrend_strat
+from vectorvolt.strategy import vwap_reversion
 from vectorvolt.strategy.base import Signal, OpenTrade
 from vectorvolt.risk.manager import size_position, DailyGuards, PortfolioAllocator
 from vectorvolt.execution.simulator import simulate_fill
 from vectorvolt.logger.trade_log import ClosedTrade, TradeLog
 
-_STRATEGIES = [mean_reversion, orb, ema_crossover]
+_STRATEGIES = [vwap_reversion]
 
 
 @dataclass
@@ -104,21 +106,33 @@ def run_backtest(
     symbol: str,
     capital: float = config.CAPITAL,
     log_path: str | None = None,
+    resample: bool = True,
 ) -> BacktestResult:
     """
     Candle-by-candle backtest with strict no-lookahead discipline.
     Signal on candle i → entry fill at candle i+1 open → exits from candle i+1 onward.
+    If resample=True, resamples 5-min input to 15-min before running.
     """
+    if resample and not df.empty:
+        df = resample_15min(df)
     guards = DailyGuards(capital=capital)
     allocator = PortfolioAllocator(capital=capital)
     trade_log = TradeLog(log_path) if log_path else None
     open_trades: list[OpenTrade] = []
     closed_trades: list[ClosedTrade] = []
 
+    _current_date = None
+
     for i in range(len(df)):
         candle = df.iloc[i]
         hour = candle.name.hour if hasattr(candle.name, "hour") else 10
         past = df.iloc[: i + 1]
+
+        # Reset daily guards at the start of each new trading day
+        candle_date = candle.name.date() if hasattr(candle.name, "date") else None
+        if candle_date and candle_date != _current_date:
+            _current_date = candle_date
+            guards.reset()
 
         # Exit checks — only for trades whose entry candle has passed
         still_open: list[OpenTrade] = []
@@ -170,7 +184,8 @@ def run_backtest(
             continue
         if not guards.can_trade():
             continue
-        minutes_since_open = i * 5
+        session_open = candle.name.replace(hour=9, minute=15, second=0, microsecond=0)
+        minutes_since_open = (candle.name - session_open).seconds // 60
         if minutes_since_open < config.SESSION_START_FILTER_MIN:
             continue
         if hour >= config.SESSION_END_HOUR:
@@ -203,7 +218,12 @@ def run_backtest(
                 price=float(next_candle["open"]), side=sig.side, qty=qty,
                 atr_pct=atr_pct, volume_ratio=vol_ratio, hour=next_hour, is_spike=True,
             )
-            if sig.side == "LONG":
+            # Use signal's own stop/target if provided; fall back to config pcts
+            price_shift = entry_fill - sig.entry_price  # slippage adjustment
+            if sig.stop and sig.target:
+                stop = sig.stop + price_shift
+                target = sig.target + price_shift
+            elif sig.side == "LONG":
                 stop = entry_fill * (1.0 - config.STOP_PCT)
                 target = entry_fill * (1.0 + config.TARGET_PCT)
             else:

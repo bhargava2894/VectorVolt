@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-CAPITAL: float = 50_000.0
+CAPITAL: float = 3_00_000.0
 RISK_PER_TRADE: float = 0.01        # 1% of capital
 STOP_PCT: float = 0.005             # 0.5% hard stop
-TARGET_PCT: float = 0.010           # 1.0% target
+TARGET_PCT: float = 0.0125          # 1.25% target — 1:2.5 reward/risk
 
 MAX_TRADES_DAY: int = 5             # UNCALIBRATED — replace after walk-forward
 LOSS_STREAK_HALT: int = 3           # UNCALIBRATED
@@ -20,11 +20,11 @@ STT_RATE: float = 0.00025           # 0.025% sell-side intraday
 MAX_CONCURRENT_POS: int = 2
 MAX_CAPITAL_DEPLOYED: float = 0.70  # fraction of CAPITAL allowed in open positions simultaneously
 
-ATR_TREND_THRESHOLD: float = 0.008  # above → HIGH_VOL regime (disables mean reversion)
-ATR_FLAT_THRESHOLD: float = 0.003   # below → LOW_VOL regime (disables ORB + EMA)
+ATR_TREND_THRESHOLD: float = 4.0    # above → HIGH_VOL regime (disables mean reversion)
+ATR_FLAT_THRESHOLD: float = 1.5     # below → LOW_VOL regime (disables ORB + EMA)
 
 VOLUME_SPIKE_WINDOW: int = 20
-VOLUME_SPIKE_MULT: float = 2.0
+VOLUME_SPIKE_MULT: float = 1.3
 
 MOMENTUM_CANDLES: int = 3
 EMA_FAST: int = 9
